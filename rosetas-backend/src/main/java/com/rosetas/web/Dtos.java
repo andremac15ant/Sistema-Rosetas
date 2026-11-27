@@ -14,7 +14,7 @@ public final class Dtos {
     }
 
     // ---------- Usuário (equipe) ----------
-    public record CriarUsuarioReq(@NotBlank @Size(max = 128) String id,
+    public record CriarUsuarioReq(@NotBlank @Size(min = 8, max = 128) String senha,
                                   @NotBlank @Size(max = 150) String nome,
                                   @NotBlank @Email @Size(max = 255) String email,
                                   @Size(max = 30) String telefone,

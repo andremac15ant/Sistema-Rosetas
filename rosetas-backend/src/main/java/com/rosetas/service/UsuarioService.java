@@ -11,6 +11,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.UUID;
+import java.util.Locale;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseAuthException;
+import com.google.firebase.auth.UserRecord;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.slf4j.LoggerFactory;
 
 /** Usuários são apenas a equipe (FUNCIONARIA, ADMIN, ROOT). */
 @Service
@@ -18,8 +27,11 @@ public class UsuarioService {
 
     private final UsuarioRepository usuarios;
 
-    public UsuarioService(UsuarioRepository usuarios) {
+    private final String mode;
+
+    public UsuarioService(UsuarioRepository usuarios, @Value("${app.security.mode}") String mode) {
         this.usuarios = usuarios;
+        this.mode = mode;
     }
 
     @Transactional(readOnly = true)
@@ -35,23 +47,54 @@ public class UsuarioService {
         return usuarios.findAllByOrderByNome().stream().map(UsuarioResp::from).toList();
     }
 
-    /** O id é o uid da conta no Firebase (em dev, qualquer texto, ex.: dev-maria). */
+    /** Cria a identidade automaticamente; o UID nunca é informado pelo operador. */
     @Transactional
     public UsuarioResp criar(CriarUsuarioReq req) {
         if (req.perfil() == Perfil.ROOT) {
             throw ApiException.badRequest("O perfil ROOT não pode ser atribuído");
         }
-        if (usuarios.existsById(req.id())) {
-            throw ApiException.conflict("Já existe um usuário com este id");
+        String email = req.email().trim().toLowerCase(Locale.ROOT);
+        if (usuarios.existsByEmailIgnoreCase(email)) {
+            throw ApiException.conflict("Já existe um usuário com este e-mail");
+        }
+        String uid;
+        if ("dev".equals(mode)) {
+            uid = "dev-" + UUID.randomUUID();
+        } else {
+            FirebaseAuth firebase = FirebaseAuth.getInstance();
+            try {
+                uid = firebase.createUser(new UserRecord.CreateRequest()
+                        .setEmail(email).setPassword(req.senha())
+                        .setDisplayName(req.nome().trim())).getUid();
+            } catch (FirebaseAuthException e) {
+                if ("EMAIL_ALREADY_EXISTS".equals(String.valueOf(e.getAuthErrorCode()))) {
+                    throw ApiException.conflict("Este e-mail já possui uma conta no Firebase. Use outro e-mail ou solicite a vinculação à equipe técnica.");
+                }
+                throw new ApiException(org.springframework.http.HttpStatus.BAD_GATEWAY,
+                        "Não foi possível criar a conta de acesso. Verifique os dados e tente novamente.");
+            }
+            final String criado = uid;
+            // Compensação se a gravação no PostgreSQL falhar, inclusive no commit.
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    if (status == STATUS_ROLLED_BACK) {
+                        try { firebase.deleteUser(criado); }
+                        catch (FirebaseAuthException e) {
+                            LoggerFactory.getLogger(UsuarioService.class).warn("Falha ao remover conta Firebase após rollback: {}", criado);
+                        }
+                    }
+                }
+            });
         }
         Usuario u = new Usuario();
-        u.setId(req.id().trim());
+        u.setId(uid);
         u.setNome(req.nome().trim());
-        u.setEmail(req.email().trim());
+        u.setEmail(email);
         u.setTelefone(req.telefone());
         u.setPerfil(req.perfil());
         u.setAtivo(true);
-        return UsuarioResp.from(usuarios.save(u));
+        return UsuarioResp.from(usuarios.saveAndFlush(u));
     }
 
     @Transactional

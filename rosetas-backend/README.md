@@ -40,7 +40,7 @@ Em produção: `GOOGLE_APPLICATION_CREDENTIALS` (Firebase, só para a equipe) e 
 ### Criar a conta ROOT em produção (uma vez)
 
 Crie o usuário da equipe no Firebase e insira a linha em `usuarios` com `perfil = 'ROOT'` (ROOT não é atribuível pela API).
-Depois a ROOT cadastra o restante da equipe em **Equipe** no ERP.
+Depois a ROOT cadastra o restante da equipe em **Equipe** no ERP, com e-mail e senha inicial; o UID é criado automaticamente pelo backend.
 
 ## Clientes sem conta
 

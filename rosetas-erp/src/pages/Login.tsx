@@ -17,6 +17,7 @@ export default function Login() {
   const nav = useNavigate();
   const [erro, setErro] = useState<string | null>(null);
   const [email, setEmail] = useState('');
+  const [uidDev, setUidDev] = useState('');
   const [senha, setSenha] = useState('');
   const [enviando, setEnviando] = useState(false);
 
@@ -78,6 +79,10 @@ export default function Login() {
           </button>
         ))}
       </div>
+      <form className="painel" onSubmit={(e) => { e.preventDefault(); void entrarDev(uidDev.trim()); }}>
+        <input required placeholder="ID de usuário de teste" value={uidDev} onChange={(e) => setUidDev(e.target.value)} />
+        <button className="btn">Entrar como usuário de teste</button>
+      </form>
     </div>
   );
 }

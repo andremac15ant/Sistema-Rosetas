@@ -9,7 +9,7 @@ No provedor do domínio, crie dois registros **A** apontando para o IP do servid
 ## 2. Firebase (login da equipe)
 1. https://console.firebase.google.com → **Adicionar projeto**.
 2. **Authentication → Começar → E-mail/senha → ativar**.
-3. **Authentication → Usuários → Adicionar usuário**: crie o e-mail e a senha de quem vai usar o ERP. Anote o **UID** de cada um.
+3. **Authentication → Usuários → Adicionar usuário**: crie apenas a conta ROOT inicial e anote seu **UID**.
 4. **Configurações do projeto → Geral → Seus apps → Web (`</>`)**: registre o app e copie `apiKey`, `authDomain`, `projectId`, `appId` para o `.env`.
 5. **Configurações do projeto → Contas de serviço → Gerar nova chave privada**: salve o arquivo como `rosetas-backend/secrets/firebase.json`.
 6. **Authentication → Configurações → Domínios autorizados**: adicione o domínio do ERP.
@@ -36,7 +36,7 @@ O primeiro usuário não pode ser criado pela tela (ninguém tem permissão aind
 docker compose -f docker-compose.prod.yml exec postgres psql -U rosetas -d rosetas -c \
 "insert into usuarios (id, nome, email, perfil, ativo) values ('UID_DO_FIREBASE', 'Seu Nome', 'seu@email.com', 'ROOT', true);"
 ```
-Entre no ERP com esse e-mail e senha. Os outros usuários (admin, funcionária) o Root cadastra em **Equipe**, usando o UID de cada um no Firebase.
+Entre no ERP com esse e-mail e senha. Os outros usuários (admin, funcionária) o Root cadastra em **Equipe**, informando nome, e-mail, senha inicial e perfil. O backend cria a conta Firebase e salva o UID automaticamente.
 
 ## 5. Configuração inicial no ERP (antes de divulgar o site)
 1. **Configurações**: chave Pix, nome e cidade do recebedor (sem isso o QR code não funciona) e preço da gravação extra.
