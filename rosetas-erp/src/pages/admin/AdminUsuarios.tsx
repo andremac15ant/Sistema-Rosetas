@@ -1,4 +1,4 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useRef, useState } from 'react';
 import { firebaseAtivo } from '../../firebase';
 import { api, msgErro } from '../../api';
 import { useLoad } from '../../hooks';
@@ -9,6 +9,36 @@ const PERFIS: Perfil[] = ['FUNCIONARIA', 'ADMIN'];
 export default function AdminUsuarios() {
   const { data, error, loading, reload } = useLoad(() => api<Usuario[]>('/api/admin/usuarios'), []);
   const [msg, setMsg] = useState<string | null>(null);
+
+  const dialogo = useRef<HTMLDialogElement>(null);
+  const [alvo, setAlvo] = useState<Usuario | null>(null);
+  const [excluindo, setExcluindo] = useState(false);
+  const [erroExclusao, setErroExclusao] = useState<string | null>(null);
+  const [excluido, setExcluido] = useState<string | null>(null);
+
+  function confirmar(u: Usuario) {
+    setAlvo(u);
+    setErroExclusao(null);
+    setExcluido(null);
+    dialogo.current?.showModal();
+  }
+
+  async function excluir() {
+    if (!alvo || excluindo) return;
+    setExcluindo(true);
+    setErroExclusao(null);
+    try {
+      await api(`/api/admin/usuarios/${encodeURIComponent(alvo.id)}`, { method: 'DELETE' });
+      setExcluido(alvo.id);
+      setSucesso(false);
+      dialogo.current?.close();
+      reload();
+    } catch (e) {
+      setErroExclusao(msgErro(e));
+    } finally {
+      setExcluindo(false);
+    }
+  }
 
   async function patch(id: string, campo: 'perfil' | 'ativo', body: object) {
     setMsg(null);
@@ -64,16 +94,28 @@ export default function AdminUsuarios() {
         <small className="muted">A conta de acesso é criada automaticamente. No modo desenvolvimento, a senha não é utilizada.</small>
       </form>
       {sucesso && <p role="status">Usuário cadastrado com sucesso.</p>}
+      {excluido && <p role="status">Usuário excluído com sucesso.</p>}
+      <dialog ref={dialogo} className="dialogo-exclusao" aria-labelledby="titulo-exclusao"
+        onCancel={(e) => { if (excluindo) e.preventDefault(); }} onClose={() => setAlvo(null)}>
+        <h3 id="titulo-exclusao">Confirmar exclusão</h3>
+        <p>Deseja excluir <strong>{alvo?.nome}</strong> ({alvo?.perfil})?</p>
+        <p>O acesso ao ERP será removido. Esta ação não pode ser desfeita.</p>
+        {erroExclusao && <p className="erro" role="alert">{erroExclusao}</p>}
+        <div className="linha direita">
+          <button type="button" className="btn secundario" autoFocus disabled={excluindo} onClick={() => dialogo.current?.close()}>Cancelar</button>
+          <button type="button" className="btn perigo" disabled={excluindo} onClick={excluir}>{excluindo ? 'Excluindo…' : 'Confirmar exclusão'}</button>
+        </div>
+      </dialog>
       {msg && <p className="erro">{msg}</p>}
       {loading && <p className="muted">Carregando…</p>}
       {error && <p className="erro">{error}</p>}
       {data && (
         <table className="tabela">
           <thead>
-            <tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Ativo</th></tr>
+            <tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Ativo</th><th>Ações</th></tr>
           </thead>
           <tbody>
-            {data.map((u) => (
+            {data.filter((u) => u.id !== excluido).map((u) => (
               <tr key={u.id} className={u.ativo ? '' : 'inativo'}>
                 <td>{u.nome}{!firebaseAtivo && <small className="muted"> — {u.id}</small>}</td>
                 <td>{u.email}</td>
@@ -95,6 +137,7 @@ export default function AdminUsuarios() {
                     aria-label="Ativo"
                   />
                 </td>
+                <td>{u.perfil !== 'ROOT' && <button type="button" className="btn pequeno perigo" onClick={() => confirmar(u)}>Excluir</button>}</td>
               </tr>
             ))}
           </tbody>

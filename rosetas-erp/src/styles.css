@@ -113,3 +113,7 @@ html { scroll-behavior: smooth; }
 .marca small { font-weight: 400; opacity: .7; font-size: .7em; }
 
 .foto-mini { width: 90px; height: 90px; object-fit: cover; border-radius: 8px; }
+
+.dialogo-exclusao { width: min(440px, calc(100% - 32px)); border: 1px solid var(--linha); border-radius: 12px; padding: 24px; color: var(--ink); background: var(--card); }
+.dialogo-exclusao::backdrop { background: rgba(0, 0, 0, .45); }
+.dialogo-exclusao .linha { justify-content: flex-end; }

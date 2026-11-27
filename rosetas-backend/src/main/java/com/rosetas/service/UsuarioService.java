@@ -114,6 +114,25 @@ public class UsuarioService {
         return UsuarioResp.from(u);
     }
 
+    /** Remove a conta da equipe; ROOT permanece protegido. */
+    @Transactional
+    public void excluir(String id) {
+        Usuario u = alteravel(id);
+        usuarios.delete(u);
+        usuarios.flush(); // Verifica restrições do banco antes de remover a identidade.
+        if (!"dev".equals(mode)) {
+            try {
+                FirebaseAuth.getInstance().deleteUser(id);
+            } catch (FirebaseAuthException e) {
+                // Uma identidade já removida não impede a limpeza do cadastro local.
+                if (!"USER_NOT_FOUND".equals(String.valueOf(e.getAuthErrorCode()))) {
+                    throw new ApiException(org.springframework.http.HttpStatus.BAD_GATEWAY,
+                            "Não foi possível excluir a conta de acesso. Tente novamente.");
+                }
+            }
+        }
+    }
+
     private Usuario alteravel(String id) {
         Usuario u = usuarios.findById(id).orElseThrow(() -> ApiException.notFound("Usuário não encontrado"));
         if (u.getPerfil() == Perfil.ROOT) {

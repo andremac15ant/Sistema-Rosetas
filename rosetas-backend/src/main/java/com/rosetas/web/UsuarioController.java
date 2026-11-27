@@ -46,4 +46,9 @@ public class UsuarioController {
     public UsuarioResp ativo(@PathVariable String id, @RequestBody AtivoReq req) {
         return usuarios.alterarAtivo(id, req.ativo());
     }
+    @DeleteMapping("/api/admin/usuarios/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void excluir(@PathVariable String id) {
+        usuarios.excluir(id);
+    }
 }
